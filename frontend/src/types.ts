@@ -1,0 +1,12 @@
+export const STATUSES = ['未启动', '进行中', '已完成', '延期'] as const;
+export const TYPES = ['法人主体压减','股权无偿划转','企业吸收合并','注册资本减资','重组整合','组织机构优化','主责主业调整','企业治理完善','其他专项改革'];
+export type Status = typeof STATUSES[number];
+export interface Shareholder { name: string; ratio: number }
+export interface Company { id: number; name: string; short_name: string; credit_code: string; level: number; company_type: string; registered_capital: number; paid_capital: number; parent_id: number | null; business: string; survival_status: string; business_status: string; property_status: string; shareholders: Shareholder[]; shareholder_total: number; shareholder_notice: string; projects?: Project[] }
+export interface Project { workflow_progress:number; workflow_completed:number; workflow_total:number; id: number; name: string; company_id: number; company_name: string; project_type: string; goal: string; department: string; owner: string; start_date: string; planned_end_date: string; status: Status; prerequisites: string; issues: string; next_steps: string; manual_progress: number | null; progress: number; calculated_progress: number; progress_source: string; is_overdue: boolean; milestone_count: number; completed_milestones: number }
+export interface Milestone { id: number; project_id: number; name: string; weight: number | null; owner: string; planned_end_date: string; actual_end_date: string | null; status: Status; project_name?: string }
+export interface Update { id: number; progress: string; issues: string; next_steps: string; author: string; created_at: string }
+export interface Risk { id: number; project_id: number; description: string; level: '高' | '中' | '低'; mitigation: string; status: '开放' | '已关闭'; project_name?: string }
+export interface Log { id: number; created_at: string; object_type: string; object_id: number; action: string; field: string; old_value: string | null; new_value: string | null }
+export interface ProjectDetail extends Project { milestones: Milestone[]; updates: Update[]; risks: Risk[]; logs: Log[] }
+export interface Dashboard { year: number; as_of: string; scope: string; total_projects: number; status_counts: Record<Status, number>; total_companies: number; completion_rate: number; type_distribution: {name: string; value: number}[]; company_completion: {id: number; name: string; total: number; completed: number; completion_rate: number; projects: Project[]}[]; upcoming_milestones: Milestone[]; overdue_projects: Project[]; high_risks: Risk[]; overdue_count: number; high_risk_count: number }

@@ -1,0 +1,18 @@
+import { createContext, useContext, useEffect, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
+import { api } from './api';
+import { ErrorBox, Field, Loading } from './components';
+export type User = {id:number;username:string;name:string;role:string;tenant_id:number;company_id:number|null;is_platform_admin:boolean};
+const Context=createContext<{user:User;logout:()=>Promise<void>}>(null!);
+export const UnitScope=createContext<number|undefined>(undefined);
+export function useAuth(){return useContext(Context);}
+export function useCanWrite(mode='unit', companyId?:number){const {user}=useAuth();const scope=useContext(UnitScope);return user.role==='系统管理员'||(mode==='report'&&user.role==='集团领导')||((mode==='unit'||mode==='report')&&user.role==='业务经办'&&user.company_id!==null&&((companyId??scope)===undefined||(companyId??scope)===user.company_id));}
+export function WriteButton({mode,companyId,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{mode?:string;companyId?:number}){return useCanWrite(mode,companyId)?<button {...props}/>:null;}
+export function WriteInput(props:React.InputHTMLAttributes<HTMLInputElement>){const allowed=useCanWrite();return <input {...props} disabled={props.disabled||!allowed}/>;}
+export function AuthGate({children}:{children:ReactNode}){
+ const [user,setUser]=useState<User|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ useEffect(()=>{api<User>('/auth/me').then(setUser).catch(()=>{}).finally(()=>setLoading(false));const expired=()=>setUser(null);window.addEventListener('soe-session-expired',expired);return()=>window.removeEventListener('soe-session-expired',expired);},[]);
+ if(loading)return <Loading/>;
+ if(!user)return <div className="login-page"><form className="panel phase-form" onSubmit={async e=>{e.preventDefault();const data=new FormData(e.currentTarget);setBusy(true);setError('');try{setUser(await api<User>('/auth/login','POST',{username:data.get('username'),password:data.get('password')}));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}><h1>国企改革智能驾驶舱</h1><p>SOE Reform OS · 本地演示登录</p><Field label="用户名"><input name="username" required autoComplete="username"/></Field><Field label="密码"><input name="password" type="password" required autoComplete="current-password"/></Field>{error&&<ErrorBox message={error}/>}<button className="btn primary" disabled={busy}>{busy?'登录中…':'登录'}</button><p className="info-note">本地演示账号：admin（管理员）、leader（领导）、operator（经办）、viewer（只读），密码均为 demo1234；南方租户账号追加 _south。首次使用应通过顶部“修改密码”修改。请先运行本地种子脚本。本认证不属于生产级 SSO 或等保方案。</p></form></div>;
+ return <Context.Provider value={{user,logout:async()=>{await api('/auth/logout','POST');setUser(null);}}}>{children}</Context.Provider>;
+}
+export function Account(){const {user,logout}=useAuth();const [open,setOpen]=useState(false);const [error,setError]=useState('');return <><span>{user.name} · {user.role} · 租户 {user.tenant_id}</span><button className="text-button" onClick={()=>setOpen(!open)}>修改密码</button><button className="text-button" onClick={()=>logout().catch(e=>setError(e.message))}>退出</button>{error&&<ErrorBox message={error}/>} {open&&<form className="account-form" onSubmit={async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{await api('/auth/password','POST',{old_password:fd.get('old'),new_password:fd.get('new')});window.dispatchEvent(new Event('soe-session-expired'));}catch(e){setError((e as Error).message);}}}><input aria-label="原密码" name="old" type="password" required placeholder="原密码"/><input aria-label="新密码" name="new" type="password" minLength={8} required placeholder="新密码（至少8位）"/><button className="btn">保存并重新登录</button></form>}</>;}

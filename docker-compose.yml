@@ -1,0 +1,26 @@
+{
+  "services": {
+    "backend": {
+      "build": {"context": ".", "dockerfile": "backend/Dockerfile", "args": {"SOE_BACKEND_BASE": "${SOE_BACKEND_BASE:-soe-python-deps:3.12-offline}"}},
+      "environment": {"SOE_DATABASE_URL": "${SOE_DATABASE_URL:-sqlite:////data/soe.db}", "SOE_STORAGE_ROOT": "/data", "SOE_SECURE_COOKIES": "${SOE_SECURE_COOKIES:-0}"},
+      "volumes": ["soe-data:/data"],
+      "restart": "unless-stopped",
+      "healthcheck": {"test": ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"], "interval": "30s", "timeout": "10s", "retries": 3}
+    },
+    "frontend": {
+      "build": {"context": ".", "dockerfile": "frontend/Dockerfile", "args": {"SOE_FRONTEND_BASE": "${SOE_FRONTEND_BASE:-nginx:alpine}"}},
+      "ports": ["127.0.0.1:8080:80"],
+      "depends_on": {"backend": {"condition": "service_healthy"}},
+      "restart": "unless-stopped"
+    },
+    "postgres": {
+      "image": "postgres:16-alpine",
+      "profiles": ["postgres"],
+      "environment": {"POSTGRES_DB": "soe", "POSTGRES_USER": "soe", "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:-local-demo-change-before-use}"},
+      "volumes": ["soe-pg:/var/lib/postgresql/data"],
+      "healthcheck": {"test": ["CMD-SHELL", "pg_isready -U soe -d soe"], "interval": "10s", "timeout": "5s", "retries": 5},
+      "restart": "unless-stopped"
+    }
+  },
+  "volumes": {"soe-data": {}, "soe-pg": {}}
+}

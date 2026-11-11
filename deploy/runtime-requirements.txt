@@ -1,0 +1,8 @@
+# Runtime image inventory. Dependencies must already exist in the offline image.
+fastapi==0.159.1
+SQLAlchemy==2.1.6
+uvicorn==0.54.0
+pydantic==2.14.1
+python-docx==1.2.0
+openpyxl==3.1.5
+# PostgreSQL is optional and additionally needs a matching preinstalled DBAPI driver.
