@@ -1,12 +1,141 @@
-export const STATUSES = ['未启动', '进行中', '已完成', '延期'] as const;
-export const TYPES = ['法人主体压减','股权无偿划转','企业吸收合并','注册资本减资','重组整合','组织机构优化','主责主业调整','企业治理完善','其他专项改革'];
-export type Status = typeof STATUSES[number];
-export interface Shareholder { name: string; ratio: number }
-export interface Company { id: number; name: string; short_name: string; credit_code: string; level: number; company_type: string; registered_capital: number; paid_capital: number; parent_id: number | null; business: string; survival_status: string; business_status: string; property_status: string; shareholders: Shareholder[]; shareholder_total: number; shareholder_notice: string; projects?: Project[] }
-export interface Project { workflow_progress:number; workflow_completed:number; workflow_total:number; id: number; name: string; company_id: number; company_name: string; project_type: string; goal: string; department: string; owner: string; start_date: string; planned_end_date: string; status: Status; prerequisites: string; issues: string; next_steps: string; manual_progress: number | null; progress: number; calculated_progress: number; progress_source: string; is_overdue: boolean; milestone_count: number; completed_milestones: number }
-export interface Milestone { id: number; project_id: number; name: string; weight: number | null; owner: string; planned_end_date: string; actual_end_date: string | null; status: Status; project_name?: string }
-export interface Update { id: number; progress: string; issues: string; next_steps: string; author: string; created_at: string }
-export interface Risk { id: number; project_id: number; description: string; level: '高' | '中' | '低'; mitigation: string; status: '开放' | '已关闭'; project_name?: string }
-export interface Log { id: number; created_at: string; object_type: string; object_id: number; action: string; field: string; old_value: string | null; new_value: string | null }
-export interface ProjectDetail extends Project { milestones: Milestone[]; updates: Update[]; risks: Risk[]; logs: Log[] }
-export interface Dashboard { year: number; as_of: string; scope: string; total_projects: number; status_counts: Record<Status, number>; total_companies: number; completion_rate: number; type_distribution: {name: string; value: number}[]; company_completion: {id: number; name: string; total: number; completed: number; completion_rate: number; projects: Project[]}[]; upcoming_milestones: Milestone[]; overdue_projects: Project[]; high_risks: Risk[]; overdue_count: number; high_risk_count: number }
+export type Boot = {
+  configured: boolean;
+  data_root: string | null;
+  suggestion: string;
+  pointer_missing: boolean;
+  cloud_enabled?: boolean;
+  last_draft?: { id: string; title: string; case_id: string; case_title: string } | null;
+  local_endpoint?: { id: string; base_url: string; model: string; enabled: boolean; kind: string } | null;
+};
+
+export type CaseBrief = {
+  id: string;
+  title: string;
+  status: string;
+  status_label: string;
+  due_at: string | null;
+  sensitivity: string;
+  sensitivity_label: string;
+  current_draft_id: string | null;
+  tags: string[];
+  updated_at: string;
+};
+
+export type Item = {
+  id: string;
+  case_id: string;
+  title: string;
+  due_at: string | null;
+  status: string;
+  status_label: string;
+  draft_id: string | null;
+};
+
+export type Material = {
+  id: string;
+  filename: string;
+  stored_path: string;
+  source_path: string;
+  kind: string;
+  kind_label: string;
+  sensitivity_override: string | null;
+  effective_sensitivity: string;
+  effective_sensitivity_label: string;
+};
+
+export type Training = {
+  id: string;
+  case_id: string;
+  case_title: string;
+  type: string;
+  type_label: string;
+  status: string;
+  status_label: string;
+  draft_id: string | null;
+  input: string;
+  output: string;
+  takeaway: string;
+  created_at: string;
+  completed_at: string | null;
+  model_endpoint_id: string;
+  model_name: string;
+};
+
+export type CaseDetail = CaseBrief & {
+  facts: string;
+  judgment: string;
+  sensitivity_reason: string | null;
+  created_at: string;
+  closed_at: string | null;
+  items: Item[];
+  drafts: { id: string; title: string; doc_kind: string; updated_at: string }[];
+  materials: Material[];
+  training: Training[];
+};
+
+export type TodayRow = {
+  kind: "item" | "case_due";
+  id: string;
+  title: string;
+  due_at: string | null;
+  case_id: string;
+  case_title: string;
+  draft_id: string | null;
+  suggest: string[];
+};
+
+export type Today = {
+  date: string;
+  overdue: TodayRow[];
+  today: TodayRow[];
+  upcoming: TodayRow[];
+  unscheduled: TodayRow[];
+};
+
+export type DraftDetail = {
+  id: string;
+  case_id: string;
+  case_title: string;
+  title: string;
+  doc_kind: string;
+  doc_kind_label: string;
+  recipient: string;
+  signer: string;
+  sign_date: string;
+  body: string;
+  body_path: string;
+  updated_at: string;
+  versions: { id: string; label: string; note: string; snapshot_path: string; created_at: string }[];
+  exports: { id: string; format: string; path: string; created_at: string }[];
+};
+
+export type Endpoint = {
+  id: string;
+  kind: string;
+  base_url: string;
+  model: string;
+  billing: string;
+  enabled: boolean;
+  approved_at: string | null;
+  approved_note: string;
+  has_api_key: boolean;
+};
+
+export type Settings = {
+  import_roots: string[];
+  cloud_enabled: boolean;
+  last_draft_id: string | null;
+  endpoints: Endpoint[];
+};
+
+export type AuditRow = {
+  id: string;
+  created_at: string;
+  purpose: string;
+  blocked: boolean;
+  block_reason: string;
+  success: boolean;
+  intended_kind: string;
+  actual_kind: string;
+  char_count: number;
+};

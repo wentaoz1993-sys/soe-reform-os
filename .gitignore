@@ -1,14 +1,21 @@
+.venv/
 backend/.venv/
-backend/data/*.db*
 __pycache__/
 .pytest_cache/
+.mypy_cache/
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
-backend/data/uploads/
-backend/data/reports/
-backend/data/backups/
 .env
 .env.*
 !.env.example
 *.log
+*.sqlite
+*.sqlite3
+*.db
+config/secrets.json
+
+# A data pack must never live in this public repository.
+/履职台/
+/data-root/
+.lvzhi-data-root

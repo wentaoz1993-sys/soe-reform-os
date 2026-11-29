@@ -1,105 +1,155 @@
-from datetime import date, datetime, timezone
-from sqlalchemy import String, Text, ForeignKey, Numeric
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from .database import Base
-from .tenancy import TenantOwned
+from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-def utcnow():
-    return datetime.now(timezone.utc)
 
-class Company(TenantOwned, Base):
-    __tablename__ = "companies"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200))
-    short_name: Mapped[str] = mapped_column(String(100))
-    credit_code: Mapped[str] = mapped_column(String(18), unique=True)
-    level: Mapped[int]
-    company_type: Mapped[str]
-    registered_capital: Mapped[float] = mapped_column(Numeric(18, 2))
-    paid_capital: Mapped[float] = mapped_column(Numeric(18, 2))
-    parent_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="RESTRICT"))
-    business: Mapped[str] = mapped_column(Text)
-    survival_status: Mapped[str]
-    business_status: Mapped[str]
-    property_status: Mapped[str]
-    shareholders: Mapped[list["Shareholder"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+class Base(DeclarativeBase):
+    pass
 
-class Shareholder(TenantOwned, Base):
-    __tablename__ = "shareholders"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
-    name: Mapped[str]
-    ratio: Mapped[float] = mapped_column(Numeric(7, 4))
 
-class Project(TenantOwned, Base):
-    __tablename__ = "projects"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str]
-    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="RESTRICT"))
-    project_type: Mapped[str]
-    goal: Mapped[str] = mapped_column(Text)
-    department: Mapped[str]
-    owner: Mapped[str]
-    start_date: Mapped[date]
-    planned_end_date: Mapped[date]
-    status: Mapped[str]
-    prerequisites: Mapped[str] = mapped_column(Text)
-    issues: Mapped[str] = mapped_column(Text)
-    next_steps: Mapped[str] = mapped_column(Text)
-    manual_progress: Mapped[float | None]
-    company: Mapped[Company] = relationship(lazy="joined")
-    milestones: Mapped[list["Milestone"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
-    updates: Mapped[list["ProjectUpdate"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
-    workflow_nodes: Mapped[list["ProjectNode"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
-    risks: Mapped[list["Risk"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+class Case(Base):
+    __tablename__ = "cases"
 
-class Milestone(TenantOwned, Base):
-    __tablename__ = "milestones"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    name: Mapped[str]
-    weight: Mapped[float | None]
-    owner: Mapped[str]
-    planned_end_date: Mapped[date]
-    actual_end_date: Mapped[date | None]
-    status: Mapped[str]
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    due_at: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    sensitivity: Mapped[str] = mapped_column(String(20), default="unset")
+    sensitivity_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    facts: Mapped[str] = mapped_column(Text, default="")
+    judgment: Mapped[str] = mapped_column(Text, default="")
+    current_draft_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    tags: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[str] = mapped_column(String(32))
+    closed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
-class ProjectUpdate(TenantOwned, Base):
-    __tablename__ = "project_updates"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    progress: Mapped[str] = mapped_column(Text)
-    issues: Mapped[str] = mapped_column(Text)
-    next_steps: Mapped[str] = mapped_column(Text)
-    author: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    items: Mapped[list["Item"]] = relationship(back_populates="case", cascade="all, delete-orphan")
+    drafts: Mapped[list["Draft"]] = relationship(back_populates="case", cascade="all, delete-orphan")
+    materials: Mapped[list["Material"]] = relationship(back_populates="case", cascade="all, delete-orphan")
+    training: Mapped[list["Training"]] = relationship(back_populates="case", cascade="all, delete-orphan")
 
-class Risk(TenantOwned, Base):
-    __tablename__ = "risks"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    description: Mapped[str] = mapped_column(Text)
-    level: Mapped[str]
-    mitigation: Mapped[str] = mapped_column(Text)
-    status: Mapped[str]
 
-class OperationLog(TenantOwned, Base):
-    __tablename__ = "operation_logs"
-    __table_args__ = {"sqlite_autoincrement": True}
-    id: Mapped[int] = mapped_column(primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    object_type: Mapped[str]
-    object_id: Mapped[int]
-    project_id: Mapped[int | None]  # retain audit records even after deletion
-    actor_id: Mapped[int | None]
-    actor_name: Mapped[str] = mapped_column(default="历史未认证")
-    action: Mapped[str]
-    field: Mapped[str]
-    old_value: Mapped[str | None] = mapped_column(Text)
-    new_value: Mapped[str | None] = mapped_column(Text)
+class Item(Base):
+    __tablename__ = "items"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    due_at: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    draft_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[str] = mapped_column(String(32))
+
+    case: Mapped[Case] = relationship(back_populates="items")
+
+
+class Draft(Base):
+    __tablename__ = "drafts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    doc_kind: Mapped[str] = mapped_column(String(20), default="other")
+    recipient: Mapped[str] = mapped_column(String(200), default="")
+    signer: Mapped[str] = mapped_column(String(200), default="")
+    sign_date: Mapped[str] = mapped_column(String(40), default="")
+    body_path: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[str] = mapped_column(String(32))
+    updated_at: Mapped[str] = mapped_column(String(32))
+
+    case: Mapped[Case] = relationship(back_populates="drafts")
+    versions: Mapped[list["Version"]] = relationship(back_populates="draft", cascade="all, delete-orphan")
+    exports: Mapped[list["ExportRecord"]] = relationship(back_populates="draft", cascade="all, delete-orphan")
+
+
+class Version(Base):
+    __tablename__ = "versions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    draft_id: Mapped[str] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"))
+    label: Mapped[str] = mapped_column(String(80), default="")
+    note: Mapped[str] = mapped_column(String(300), default="")
+    snapshot_path: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[str] = mapped_column(String(32))
+
+    draft: Mapped[Draft] = relationship(back_populates="versions")
+
+
+class Material(Base):
+    __tablename__ = "materials"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(300))
+    stored_path: Mapped[str] = mapped_column(String(400))
+    source_path: Mapped[str] = mapped_column(Text, default="")
+    kind: Mapped[str] = mapped_column(String(20), default="other")
+    sensitivity_override: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    added_at: Mapped[str] = mapped_column(String(32))
+
+    case: Mapped[Case] = relationship(back_populates="materials")
+
+
+class Training(Base):
+    __tablename__ = "training"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    draft_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    version_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    prompt_ref: Mapped[str] = mapped_column(String(200), default="")
+    prompt_snapshot: Mapped[str] = mapped_column(Text, default="")
+    input_text: Mapped[str] = mapped_column(Text, default="")
+    output_text: Mapped[str] = mapped_column(Text, default="")
+    takeaway: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String(32))
+    completed_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    model_endpoint_id: Mapped[str] = mapped_column(String(80), default="")
+    model_name: Mapped[str] = mapped_column(String(120), default="")
+
+    case: Mapped[Case] = relationship(back_populates="training")
+
+
+class ExportRecord(Base):
+    __tablename__ = "exports"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    draft_id: Mapped[str] = mapped_column(ForeignKey("drafts.id", ondelete="CASCADE"))
+    format: Mapped[str] = mapped_column(String(10))
+    output_path: Mapped[str] = mapped_column(String(400))
+    created_at: Mapped[str] = mapped_column(String(32))
+
+    draft: Mapped[Draft] = relationship(back_populates="exports")
+
+
+class UsageEvent(Base):
+    __tablename__ = "usage_events"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    type: Mapped[str] = mapped_column(String(40))
+    case_id: Mapped[str] = mapped_column(String(32), default="")
+    draft_id: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[str] = mapped_column(String(32))
+
+
+class AiAudit(Base):
+    __tablename__ = "ai_audit"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(32))
+    purpose: Mapped[str] = mapped_column(String(20))
+    case_id: Mapped[str] = mapped_column(String(32), default="")
+    material_ids: Mapped[str] = mapped_column(Text, default="[]")
+    effective_sensitivity: Mapped[str] = mapped_column(String(20), default="")
+    intended_endpoint_id: Mapped[str] = mapped_column(String(80), default="")
+    intended_kind: Mapped[str] = mapped_column(String(20), default="")
+    actual_endpoint_id: Mapped[str] = mapped_column(String(80), default="")
+    actual_kind: Mapped[str] = mapped_column(String(20), default="")
+    blocked: Mapped[int] = mapped_column(default=0)
+    block_reason: Mapped[str] = mapped_column(String(40), default="")
+    success: Mapped[int] = mapped_column(default=0)
+    char_count: Mapped[int] = mapped_column(default=0)
+    cloud_confirmed_at: Mapped[str] = mapped_column(String(32), default="")

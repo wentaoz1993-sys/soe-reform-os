@@ -1,13 +1,18 @@
 import pytest
-from backend.tests.client import TestClient, authenticate
+
 from backend.app.main import create_app
+from backend.tests.client import TestClient
+
 
 @pytest.fixture
-def app(tmp_path):
-    return create_app(f"sqlite:///{tmp_path / 'acceptance.db'}")
+def pack(tmp_path, monkeypatch):
+    monkeypatch.setenv("LVZHI_POINTER_FILE", str(tmp_path / "pointer"))
+    monkeypatch.delenv("LVZHI_DATA_ROOT", raising=False)
+    return tmp_path / "履职台"
+
 
 @pytest.fixture
-def client(app):
-    with TestClient(app) as client:
-        authenticate(client)
-        yield client
+def client(pack):
+    application = create_app(pack)
+    with TestClient(application) as test_client:
+        yield test_client
