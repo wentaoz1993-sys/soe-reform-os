@@ -13,6 +13,7 @@ from ..phase2_models import ReportRecord, KpiScheme
 from ..phase2_schemas import ReportInput
 from ..services import DB, require, record, project_view, audit
 from ..file_storage import safe_path
+from ..report_layout import set_page_setup
 from ..local_summary import summarize, LABEL
 from .workflows import workflow_view
 from .kpis import scheme_view
@@ -102,10 +103,12 @@ def xlsx_bytes(obj):
 
 def write_docx(obj, path):
     doc = Document()
+    set_page_setup(doc, 'report')
     style = doc.styles['Normal']
-    style.font.name = '宋体'
-    style.font.size = Pt(11)
-    style.element.rPr.rFonts.set(qn('w:eastAsia'), '宋体')
+    style.font.name = '仿宋_GB2312'
+    style.font.size = Pt(16)
+    style.paragraph_format.line_spacing = Pt(28)
+    style.element.rPr.rFonts.set(qn('w:eastAsia'), '仿宋_GB2312')
     doc.add_heading(obj.title, 0)
     doc.add_paragraph(f'报告类型：{obj.report_type}｜周期：{obj.period_start} 至 {obj.period_end}')
     doc.add_paragraph(obj.snapshot['scope_note'])
