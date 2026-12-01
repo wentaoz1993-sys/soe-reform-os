@@ -81,7 +81,11 @@ def list_updates(id: int, db: DB):
 def add_update(id: int, data: UpdateInput, db: DB):
     obj = require(db, Project, id)
     before = record(obj)
-    obj.issues, obj.next_steps = data.issues, data.next_steps
+    # A quick note may omit both fields. Explicit blanks still clear the summary.
+    if 'issues' in data.model_fields_set:
+        obj.issues = data.issues
+    if 'next_steps' in data.model_fields_set:
+        obj.next_steps = data.next_steps
     update = ProjectUpdate(project_id=id, **data.model_dump())
     db.add(update)
     db.flush()
