@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select, or_
 from ..models import Company, Project, ProjectUpdate, OperationLog
@@ -41,6 +41,23 @@ def create_project(data: ProjectInput, db: DB):
     db.commit()
     return project_view(obj)
 
+@router.get("/weekly/updates")
+def weekly_updates(start: datetime, end: datetime, db: DB):
+    if start.utcoffset() is None or end.utcoffset() is None:
+        raise HTTPException(422, "时间范围需包含时区")
+    if end < start or end - start > timedelta(days=8):
+        raise HTTPException(422, "仅支持周报时间范围")
+    lower = start.astimezone(timezone.utc).replace(tzinfo=None)
+    upper = end.astimezone(timezone.utc).replace(tzinfo=None)
+    stmt = (select(ProjectUpdate, Project.name)
+            .join(Project, Project.id == ProjectUpdate.project_id)
+            .where(ProjectUpdate.created_at.between(lower, upper))
+            .order_by(Project.id, ProjectUpdate.created_at, ProjectUpdate.id))
+    user = db.info["user"]
+    if user["role"] == "业务经办":
+        stmt = stmt.where(Project.company_id == user["company_id"])
+    return [dict(record(update), project_name=name) for update, name in db.execute(stmt)]
+
 @router.get("/{id}")
 def get_project(id: int, db: DB):
     obj = require(db, Project, id)
@@ -81,7 +98,11 @@ def list_updates(id: int, db: DB):
 def add_update(id: int, data: UpdateInput, db: DB):
     obj = require(db, Project, id)
     before = record(obj)
-    obj.issues, obj.next_steps = data.issues, data.next_steps
+    # A quick note may omit both fields. Explicit blanks still clear the summary.
+    if 'issues' in data.model_fields_set:
+        obj.issues = data.issues
+    if 'next_steps' in data.model_fields_set:
+        obj.next_steps = data.next_steps
     update = ProjectUpdate(project_id=id, **data.model_dump())
     db.add(update)
     db.flush()
