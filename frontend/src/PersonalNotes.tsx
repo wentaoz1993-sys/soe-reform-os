@@ -53,15 +53,19 @@ export default function PersonalNotes() {
       const now = new Date();
       const start = monday(now);
       const groups: string[][] = [[], [], []];
-      for (const project of options) {
-        const updates = await api<Update[]>('/projects/' + project.id + '/updates');
-        const current = updates.filter(u => {
-          const date = new Date(u.created_at);
-          return date >= start && date <= now;
-        }).reverse();
+      const range = new URLSearchParams({start: start.toISOString(), end: now.toISOString()});
+      type WeeklyUpdate = Update & {project_id: number; project_name: string};
+      const updates = await api<WeeklyUpdate[]>('/projects/weekly/updates?' + range);
+      const byProject = new Map<number, WeeklyUpdate[]>();
+      for (const update of updates) {
+        const rows = byProject.get(update.project_id);
+        if (rows) rows.push(update);
+        else byProject.set(update.project_id, [update]);
+      }
+      for (const current of byProject.values()) {
         for (const [i, key] of (['progress','issues','next_steps'] as const).entries()) {
           const lines = current.map(u => u[key]?.trim()).filter(Boolean);
-          if (lines.length) groups[i].push(project.name + '：' + [...new Set(lines)].join('；'));
+          if (lines.length) groups[i].push(current[0].project_name + '：' + [...new Set(lines)].join('；'));
         }
       }
       const headings = ['一、本周进展', '二、存在问题', '三、下周计划（据本周记录整理，待确认）'];
